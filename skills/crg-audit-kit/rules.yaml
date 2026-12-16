@@ -12,13 +12,16 @@
 #   anchors   只在指定身份位取值，禁止全文件盲扫；
 #             合法外部版本号（ODbL 1.0、数据集 vintage、URL 里的数字）因此不会误伤。
 #   cases     对应 tests 里的用例 id；空列表 = 该规则不得启用。
+#
+# 静态不可证 ≠ 通过：运行时 JS 填充的槽位（tr(...)、fetch）静态正则读不到，
+# release 下必须补 --rendered-report（浏览器 DOM 回执），否则判 UNVERIFIED。
 
-version: 1
+version: 2
 
 rules:
 
   - id: ID-VERSION-ANCHORS
-    claim: 身份位的版本串必须同属一个代次，不得同时出现 003 / v0.3 / 0.4
+    claim: 身份位的版本串必须同属一个代次；静态为空、由 JS 运行时填充的槽位不得静默跳过
     stage: [dev, release]
     on_fail: {dev: warn, release: block}
     check:
@@ -27,39 +30,72 @@ rules:
         filename:
           source: path
           pattern: '(0\d\d|v?0\.\d)'
-        title:
+        document_title:
           pattern: '<title[^>]*>([^<]{0,160})</title>'
         brand:
+          id: brand
           pattern: 'id="brand"[^>]*>([^<]{0,60})'
+        title_h1:
+          id: title
+          pattern: 'id="title"[^>]*>([^<]{0,80})'
         footer:
-          pattern: 'id="footer-version"[^>]*>([^<]{0,60})'
+          id: foot
+          pattern: 'id="(?:foot|footer-version)"[^>]*>([^<]{0,80})'
       token_pattern: 'v?0?\d{1,2}(?:\.\d{1,2})?'
       # 同一代次的等价写法；未列出的写法自成一组
       forms:
         g03: ['003', '0.3', '3', 'v0.3']
         g04: ['0.4', '004', '4', 'v0.4']
-    cases: [regress_version_anchor_mixed, pass_version_anchor_clean]
+    cases:
+      - regress_version_anchor_mixed
+      - pass_version_anchor_clean
+      - regress_dynamic_identity_unverified
+      - pass_dynamic_identity_with_rendered
+      - regress_stale_rendered_receipt
 
   - id: STATE-DEFAULT-VIEW
-    claim: 无 hash 打开时，默认首屏必须仍是基线记录的那一屏
+    claim: 无 hash 打开时，默认首屏必须仍是基线记录的那一屏；静态读不到时 release 不得放行
     stage: [dev, release]
     on_fail: {dev: block, release: block}
     check:
       type: default_state
+      # 显式常量路径（旧夹具/规范文件）
       pattern: 'const\s+DEFAULT_VIEW\s*=\s*["'']([A-Za-z0-9_-]{1,40})["'']'
       expect: national_church
-    cases: [regress_default_view_moved, pass_default_view_same]
+      # 无 hash 初始分支：if(!location.hash ...){ ... tab=N; reading=true ... }
+      initial_branch_pattern: 'if\s*\(\s*!?\s*location\.hash[^)]*\)\s*\{([^}]{0,400})'
+      signals:
+        reading_true: 'reading\s*=\s*true'
+        tab: 'tab\s*=\s*(\d)'
+      # 基线由人维护、随 PR 变更；tab 编号必须用 v0.2 渲染回执复核，不得凭记忆填。
+      # 目前按 DOT 红队陈述：全国教会分布为默认主视图，暂记 tab=0 / reading=false。
+      # active_nav_contains 只适用于默认中文 UI；English 模式需另立基线，不得混用。
+      baseline:
+        national_church: {reading: false, tab: 0, active_nav_contains: "教会分布"}
+    cases:
+      - regress_default_view_moved
+      - pass_default_view_same
+      - regress_default_view_branch_moved
+      - regress_default_view_unverifiable_release
+      - pass_default_view_rendered
+      - regress_rendered_report_with_hash
 
   - id: COMPLIANCE-PENDING
-    claim: 数据源 terms/reuse 未定稿时不得对外发布
+    claim: 数据源 terms/reuse 未定稿时不得对外发布；兼容 JSON 双引号键与 JS 无引号键
     stage: [dev, release]
     on_fail: {dev: warn, release: block}
     check:
       type: field_state
-      pattern: '(?:terms|reuse)\s*:\s*["'']([A-Za-z0-9.-]{1,30})["'']'
+      # 键名可选引号："terms": "pending" 与 terms: "pending" 都必须命中；
+      # 要求键后紧跟冒号，URL query 的 ?terms= 不会被误匹配。
+      pattern: "[\"']?\\b(?:terms|reuse)\\b[\"']?\\s*:\\s*[\"']([^\"'\\n]{1,40})[\"']"
       forbid_at_dev: []
       forbid_at_release: [pending]
-    cases: [regress_terms_pending_release, pass_terms_settled, dev_terms_pending_allowed]
+    cases:
+      - regress_terms_pending_release
+      - pass_terms_settled
+      - dev_terms_pending_allowed
+      - regress_quoted_json_keys_pending
 
   - id: RECEIPT-FRESHNESS
     claim: 结论必须挂原始回执，且回执里的 sha256 等于当前文件；旧回执不算证据

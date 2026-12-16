@@ -133,6 +133,27 @@ python3 scripts/gate_report.py 回执.md --target deliverable.html
 1. **锚点取值，绝不全文盲扫**。每条规则声明允许读取的身份位（`filename / title / brand / footer`）。正文里的 `ODbL 1.0`、数据集 vintage、URL 里的数字因此不会误伤。
 2. **分阶段裁决**。`on_fail: {dev: warn, release: block}`。"合规待定"在 dev 只告警，在 release 才阻断；否则日常提交全被拦死。
 
+### 静态不可证 ≠ 通过（v1.2.0）
+
+红队在真实 v0.4 上抓到三类"脚本绿灯、字节没读到"，规则层据此收紧：
+
+1. **键名引号必须兼容。** JSON 双引号键（`"terms": "pending"`）与 JS 无引号键（`terms: "pending"`）都要命中；正则要求键后紧跟冒号，避免误伤 URL query。
+2. **运行时填充的槽位不得静默跳过。** 静态 HTML 为空、由 JS `tr(...)`/`fetch` 填充的身份位，静态闸门无法证明其值；release 下判 `IDENTITY_SLOT_UNVERIFIED`，必须补浏览器渲染回执。槽位在静态与渲染 DOM 中都不存在时判 `absent`，与"动态未解析"分开报告。
+3. **默认首屏不能只搜一个常量名。** 无 `DEFAULT_VIEW` 时，解析无 hash 分支的 `tab/reading` 信号与 `rules.yaml` 基线比对；静态读不到且无渲染回执时，release 判 `DEFAULT_VIEW_UNVERIFIED`，不许 warn 放行。
+
+渲染回执生产与校验：
+
+```bash
+# 1) 探针无 hash 打开，产出事实回执 + 手机/桌面截图
+python3 scripts/render_probe.py --target deliverable.html \
+  --json-out receipts/render.json --shots-dir receipts/shots
+# 2) 闸门带回执裁决（sha 必须等于当前文件，旧回执判 STALE）
+python3 scripts/gate_rules.py --target deliverable.html --stage release \
+  --rendered-report receipts/render.json
+```
+
+`render_probe.py` 只采集事实（slots / activeNav / panels / timing / 截图），不做发布裁决；基线在 `rules.yaml` 由人维护、随 PR 变更。带 hash 打开的回执不能证明"默认首屏"，判 `RENDERED_REPORT_NOT_DEFAULT`。
+
 ## 5. 必须停手的情形
 
 - 闸门返回 `1`（环境错）却没修就继续 → 停。

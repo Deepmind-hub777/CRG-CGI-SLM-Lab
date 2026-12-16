@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- SYNTHETIC FIXTURE — not a real deliverable; structure-equivalent, content synthetic.
+     No DEFAULT_VIEW constant. The no-hash branch silently switches the initial
+     tab to 3 and enters reading mode; the static gate must read that branch and
+     fail against the national_church baseline instead of warning "not found". -->
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>泰国宣教地理信息系统 · v0.4</title></head>
+<body>
+<nav id="tabs"></nav>
+<script>
+if (!location.hash || location.hash === "#languages") { tab = 3; reg = 0; reading = true; }
+function render() { /* tab/reading drive the visible panel */ }
+</script>
+</body></html>

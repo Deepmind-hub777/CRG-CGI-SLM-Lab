@@ -95,6 +95,80 @@ def main():
         check("no report at all is un-audited", run("gate_rules.py", "--target", clean, "--stage", "release",
               "--only", "RECEIPT-FRESHNESS")[0], 2)
 
+    # --- v1.2.0 red-team regressions: quoted JSON keys, runtime-filled slots,
+    #     no-DEFAULT_VIEW branch drift, and rendered-receipt fallback.
+    quoted = os.path.join(FIX, "fixture_compliance_quoted_keys.html")
+    rc, out, _ = run("gate_rules.py", "--target", quoted, "--stage", "release",
+                     "--only", "COMPLIANCE-PENDING")
+    check("regress_quoted_json_keys_pending", rc, 2)
+    check("quoted-key regression counts exactly two pending terms", "2 field(s)" in out, True)
+    check("quoted keys are only a warning on dev",
+          run("gate_rules.py", "--target", quoted, "--stage", "dev",
+              "--only", "COMPLIANCE-PENDING")[0], 0)
+
+    dyn = os.path.join(FIX, "fixture_dynamic_identity.html")
+    check("regress_dynamic_identity_unverified",
+          run("gate_rules.py", "--target", dyn, "--stage", "release",
+              "--only", "ID-VERSION-ANCHORS")[0], 2)
+    rc, out, _ = run("gate_rules.py", "--target", dyn, "--stage", "release",
+                     "--only", "ID-VERSION-ANCHORS")
+    check("dynamic slot failure is named", "IDENTITY_SLOT_UNVERIFIED" in out, True)
+    check("dynamic slots warn on dev",
+          run("gate_rules.py", "--target", dyn, "--stage", "dev",
+              "--only", "ID-VERSION-ANCHORS")[0], 0)
+
+    branch = os.path.join(FIX, "fixture_default_view_branch_moved.html")
+    rc, out, _ = run("gate_rules.py", "--target", branch, "--stage", "release",
+                     "--only", "STATE-DEFAULT-VIEW")
+    check("regress_default_view_branch_moved", rc, 2)
+    check("branch drift is named statically", "DEFAULT_VIEW_MOVED_STATIC" in out, True)
+    check("static branch drift blocks on dev too",
+          run("gate_rules.py", "--target", branch, "--stage", "dev",
+              "--only", "STATE-DEFAULT-VIEW")[0], 2)
+
+    unver = os.path.join(FIX, "fixture_default_view_unverifiable.html")
+    check("regress_default_view_unverifiable_release",
+          run("gate_rules.py", "--target", unver, "--stage", "release",
+              "--only", "STATE-DEFAULT-VIEW")[0], 2)
+    check("unverifiable default view warns on dev",
+          run("gate_rules.py", "--target", unver, "--stage", "dev",
+              "--only", "STATE-DEFAULT-VIEW")[0], 0)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh_render = os.path.join(tmp, "rendered.json")
+        with open(fresh_render, "w", encoding="utf-8") as handle:
+            json.dump({"target_sha256": sha(dyn), "hash": "",
+                       "slots": {"brand": "SG · v0.4", "title": "泰国宣教地理信息系统 · v0.4"}}, handle)
+        check("pass_dynamic_identity_with_rendered",
+              run("gate_rules.py", "--target", dyn, "--stage", "release",
+                  "--only", "ID-VERSION-ANCHORS", "--rendered-report", fresh_render)[0], 0)
+
+        stale_render = os.path.join(tmp, "stale_render.json")
+        with open(stale_render, "w", encoding="utf-8") as handle:
+            json.dump({"target_sha256": "deadbeefdeadbeef", "hash": "", "slots": {}}, handle)
+        rc, out, _ = run("gate_rules.py", "--target", dyn, "--stage", "release",
+                         "--only", "ID-VERSION-ANCHORS", "--rendered-report", stale_render)
+        check("regress_stale_rendered_receipt", rc, 2)
+        check("stale rendered receipt named", "STALE_RENDERED_RECEIPT" in out, True)
+
+        good_view = os.path.join(tmp, "view.json")
+        with open(good_view, "w", encoding="utf-8") as handle:
+            json.dump({"target_sha256": sha(unver), "hash": "",
+                       "default_view": "national_church"}, handle)
+        check("pass_default_view_rendered",
+              run("gate_rules.py", "--target", unver, "--stage", "release",
+                  "--only", "STATE-DEFAULT-VIEW", "--rendered-report", good_view)[0], 0)
+
+        hash_view = os.path.join(tmp, "hash_view.json")
+        with open(hash_view, "w", encoding="utf-8") as handle:
+            json.dump({"target_sha256": sha(unver), "hash": "#languages",
+                       "default_view": "national_church"}, handle)
+        rc, out, _ = run("gate_rules.py", "--target", unver, "--stage", "release",
+                         "--only", "STATE-DEFAULT-VIEW", "--rendered-report", hash_view)
+        check("regress_rendered_report_with_hash", rc, 2)
+        check("hash-bearing receipt rejected for default screen",
+              "RENDERED_REPORT_NOT_DEFAULT" in out, True)
+
     # --- 截断切片只测完整性，不拿来测默认态
     check("truncated slice fails integrity", run("gate_integrity.py", cut)[0], 2)
     rc, out, _ = run("gate_rules.py", "--target", cut, "--only", "STATE-DEFAULT-VIEW")

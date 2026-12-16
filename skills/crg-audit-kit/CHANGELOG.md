@@ -4,6 +4,30 @@
 
 ---
 
+## 1.2.0 · 2026-12-16
+
+气隙红队在断网沙箱对 PR #5 实跑，抓出三处"脚本说 PASS、真实字节没读到"。全部先用真实 v0.4（sha256 `ebf59e8b…efb9d`）复现，再修。
+
+### 修复（P0）
+- **合规闸门漏扫双引号 JSON 键**：旧正则只认 `terms:`，不认 `"terms":`，真实 v0.4 的 52 条 `"terms": "pending"` 全部漏扫放行。新正则兼容可选引号键（`"terms"` / `terms` / `'terms'`），且要求键后紧跟冒号，URL query 的 `?terms=` 不误匹配。真实文件复跑：`rc=2，52 field(s) still ['pending'] at release`。
+- **身份槽位空转**：`#brand`/`#title`/`#foot` 静态为空、由 JS `tr(...)` 运行时填充时，旧逻辑静默跳过空槽位。现在静态空 → 查 JS 赋值源（字面量 / 动态调用 / 缺失）；动态不可证或缺失在 release 判 `IDENTITY_SLOT_UNVERIFIED`，须补 `--rendered-report`；`absent` 与 `dynamic-unresolved` 文案分开。
+- **默认首屏空转**：旧逻辑只搜 `DEFAULT_VIEW` 字面量，搜不到仅 warn。现在：① 解析无 hash 分支 `if(!location.hash…){tab=N;reading=true}` 与 `rules.yaml` 基线比对，矛盾即 `DEFAULT_VIEW_MOVED_STATIC`（dev/release 均阻断）；② 静态不可证时 release 判 `DEFAULT_VIEW_UNVERIFIED`，不再 warn 放行；③ 渲染回执支持 `tab/reading/activeNav` 与基线比对（`DEFAULT_VIEW_MOVED_RENDERED`），带 hash 打开的回执判 `RENDERED_REPORT_NOT_DEFAULT`。
+
+### 新增
+- `scripts/render_probe.py`：Chromium 无 hash 打开目标，采集 `slots / activeNav / panels / timing` 并截手机+桌面图，产出 `--rendered-report` JSON；探针只采事实，不裁决。
+- 4 个回归夹具（双引号键、动态身份槽、无 DEFAULT_VIEW 分支漂移、数据驱动不可证）+ 17 项用例；`run_rules.py` 25 → 42 项，`run_all.py` 维持 48/48。
+- `receipts/real-v0.4-render.json`：真实 v0.4 无 hash 渲染回执（不入仓截图二进制）。
+
+### 真机验证（人工看图，非空白判读）
+- 手机 390×844 与桌面 1440×900 首屏均为「信仰故事 · 01 一场没办成的婚礼」，导航「信仰故事」高亮（`class=on`），与 STATE 裁决一致；手机六按钮两行三列无溢出，桌面三栏舒展；首屏 load 约 0.5–0.7s。
+- 运行时 `document.title` 被改写为「暹罗之金 · 一场没办成的婚礼」；`footer#foot` 渲染后仍为空。
+
+### 已知边界（不吹）
+- `baseline.national_church.tab=0` 是按红队陈述的暂记，须用 GIS v0.2 渲染回执复核；`active_nav_contains` 仅适用默认中文 UI，English 模式另立基线。
+- GIS v0.3 原件缺失（第三附件实为 CDIS v0.1），三代对照未完成；45 张内嵌图的长滚动性能未逐张压测，仅测首屏。
+
+---
+
 ## 1.1.1 · 2026-12-16
 
 气隙红队指出"实测输出 title=v0.3，而原文 title 无版本号"。核查结论：正则没有误读，是**夹具冒用了真实交付物的文件名**，红队拿真文件比对同一名字，自然对不上。同名不同物，属靶标标识伪造。

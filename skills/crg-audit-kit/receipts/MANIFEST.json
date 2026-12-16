@@ -1,14 +1,12 @@
 {
-  "generated_at": "2026-12-16T06:52:00+00:00",
+  "generated_at": "2026-12-16T13:24:58+00:00",
   "python": "3.12.11",
+  "note": "MANIFEST does not list itself (self-hash unverifiable by construction)",
   "files": {
-    "gate_rules_dev.json": "1dfa8f6b75c00e01a23e2cf51d62e751eef1408a5170d449186a36093300adff",
-    "gate_rules_release.json": "7e30885aa331f9878e6ee338ce236a12214ce91694aa4716cb2597421cdcb421",
+    "gate_rules_dev.json": "6808cab3d7b1f9bd68cd3a9979ae904660be8577c8220701bf258cc488a9c41f",
+    "gate_rules_release.json": "40459037f1113927170a8a1ac8a3394124f43d77476b60b972574ceca8caea77",
+    "real-v0.4-render.json": "c92a21c606f0b23c631114b0c09660d9983cd6a2b27bf6b1f89de5c8aa9c2b0a",
     "run_all.json": "639631fd1b44c5f45063953dea2820797414c5e2f40946a46c8e386cb7a30c7d",
-    "run_rules.json": "1c901e45e42ebf92818a2fd534060383b76fbb8b51b97b7d5c733a6eef15b946"
-  },
-  "target": {
-    "fixtures/rules/fixture_CMI-GIS-003-v04-map-fix.html": "1998a9ad72a13c6dc4b01ed0017f783fe4d5315d3e4000abc48a3c8bbc5aca9c"
-  },
-  "note": "MANIFEST.json does not list itself (self-hash is unverifiable by construction)"
+    "run_rules.json": "af46ea095962ebfc606c278baad6c20c9f13847adb239fb5b8c47f53f5d5ac6a"
+  }
 }
