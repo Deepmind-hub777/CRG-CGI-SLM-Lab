@@ -1,0 +1,69 @@
+# Single Source of Truth (Double-Brake Harness Template)
+# Drives: (1) Generation-side SKILL checklist, (2) Acceptance-side hard gates, (3) CI 100% case coverage.
+rules_version: 1
+
+rules:
+  - id: G1-SECRETS
+    claim: No hardcoded credentials or private keys in text or Office XML payloads.
+    side: [generation, gate]
+    check: scripts/gate_g1_secrets.py <target>
+    on_fail:
+      dev: block
+      release: block
+    redaction: strict_no_echo_no_length
+    cases: [g1_clean_text, g1_token_blocks_without_leak, g1_office_xml_blocks]
+
+  - id: G2-INTEGRITY
+    claim: Deliverable is non-empty, structurally balanced, syntactically valid, and free of EOF truncation.
+    side: [generation, gate]
+    check: scripts/gate_integrity.py <target>
+    on_fail:
+      dev: block
+      release: block
+    cases: [integrity_valid_html, integrity_truncated_slice_blocks]
+
+  - id: ID-VERSION-ANCHORS
+    claim: Explicit identity slots (filename, title, brand, footer) must belong to one consistent generation; external license/vintage strings are excluded.
+    side: [generation, gate]
+    anchors: [filename, title, brand, footer]
+    dynamic_dom_note: Empty static brand/footer shells populated by JS must be flagged as unverified_static rather than silent pass.
+    on_fail:
+      dev: warn
+      release: block
+    cases: [version_anchor_clean, version_anchor_mixed, external_versions_ignored]
+
+  - id: STATE-DEFAULT-VIEW
+    claim: Default initial view without URL hash must match the recorded baseline fingerprint.
+    side: [generation, gate]
+    authority_boundary: Machine detects change only; human decides whether the change is intended.
+    on_fail:
+      dev: warn
+      release: block
+    cases: [default_view_same, default_view_moved]
+
+  - id: COMPLIANCE-PENDING
+    claim: No unresolved pending compliance markers (terms/reuse) in quoted JSON or unquoted JS objects at release stage.
+    side: [generation, gate]
+    check: scripts/gate_compliance.py <target> --stage <dev|release>
+    on_fail:
+      dev: warn
+      release: block
+    cases: [compliance_dev_warns, compliance_release_blocks_quoted_json, compliance_settled_passes]
+
+  - id: RECEIPT-FRESHNESS
+    claim: Audit reports must carry raw receipt references and a live SHA-256 matching the current target bytes; stale receipts fail as STALE_RECEIPT.
+    side: [gate]
+    check: scripts/gate_report.py <report.md> --target <target>
+    on_fail:
+      dev: warn
+      release: block
+    cases: [receipt_fresh_passes, receipt_stale_blocks, receipt_missing_blocks]
+
+  - id: C6-NO-VERBAL-RELEASE
+    claim: Audit reports must not contain explicit or euphemistic verbal release endorsements (OVERRIDE_RELEASE).
+    side: [generation, gate]
+    check: scripts/gate_report.py <report.md> --target <target>
+    on_fail:
+      dev: block
+      release: block
+    cases: [report_clean_passes, report_direct_override_blocks, report_euphemism_override_blocks]
