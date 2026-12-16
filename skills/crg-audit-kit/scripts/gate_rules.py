@@ -49,6 +49,23 @@ def first_group(pattern, text):
     return (match.group(1) if match.groups() else match.group(0)).strip()
 
 
+def locate(pattern, text):
+    """Return the value, plus where it came from (line + surrounding bytes).
+
+    A verdict must be able to point at the source it read, otherwise a
+    disagreement about "where did this value come from" cannot be settled
+    without handing the file back and forth.
+    """
+    match = re.search(pattern, text, re.S)
+    if not match:
+        return None
+    value = (match.group(1) if match.groups() else match.group(0)).strip()
+    start, end = match.start(), match.end()
+    line = text.count("\n", 0, start) + 1
+    excerpt = " ".join(text[max(0, start - 24):end + 24].split())
+    return {"value": value, "line": line, "excerpt": excerpt[:180]}
+
+
 def normalise(token):
     token = token.lower().replace("v", "")
     if token.startswith("0") and len(token) > 1 and token[1].isdigit():
@@ -65,12 +82,14 @@ def group_of(token, forms):
 
 
 def check_identity_version(spec, text, target):
-    found = {}
+    found, evidence = {}, {}
     for slot, anchor in spec.get("anchors", {}).items():
-        if anchor.get("source") == "path":
-            found[slot] = first_group(anchor["pattern"], os.path.basename(target))
-        else:
-            found[slot] = first_group(anchor["pattern"], text)
+        scope = os.path.basename(target) if anchor.get("source") == "path" else text
+        hit = locate(anchor["pattern"], scope)
+        found[slot] = hit["value"] if hit else None
+        evidence[slot] = {"source": anchor.get("source", "content"),
+                          "line": hit["line"] if hit else None,
+                          "excerpt": hit["excerpt"] if hit else None}
     tokens = {}
     token_re = spec.get("token_pattern", r"v?\d+(?:\.\d+)*")
     for slot, value in found.items():
@@ -81,7 +100,8 @@ def check_identity_version(spec, text, target):
             tokens[slot] = match.group(0)
     groups = {slot: group_of(tok, spec.get("forms")) for slot, tok in tokens.items()}
     distinct = set(groups.values())
-    detail = {"anchors": found, "tokens": tokens, "groups": groups}
+    detail = {"anchors": found, "tokens": tokens, "groups": groups,
+              "evidence": evidence}
     if not tokens:
         return "warn", "no version token found in any identity slot", detail
     if len(distinct) > 1:

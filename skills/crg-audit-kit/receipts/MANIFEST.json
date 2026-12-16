@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-12-16T06:52:00+00:00",
+  "python": "3.12.11",
+  "files": {
+    "MANIFEST.json": "b6be1ef28787a5f91d10796483070a3c41f7a51d425c8e73f9fc3630a0e97de6",
+    "gate_rules_dev.json": "1dfa8f6b75c00e01a23e2cf51d62e751eef1408a5170d449186a36093300adff",
+    "gate_rules_release.json": "7e30885aa331f9878e6ee338ce236a12214ce91694aa4716cb2597421cdcb421",
+    "run_all.json": "639631fd1b44c5f45063953dea2820797414c5e2f40946a46c8e386cb7a30c7d",
+    "run_rules.json": "1c901e45e42ebf92818a2fd534060383b76fbb8b51b97b7d5c733a6eef15b946"
+  },
+  "target": {
+    "fixtures/rules/fixture_CMI-GIS-003-v04-map-fix.html": "1998a9ad72a13c6dc4b01ed0017f783fe4d5315d3e4000abc48a3c8bbc5aca9c"
+  }
+}

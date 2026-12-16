@@ -36,12 +36,13 @@ def sha(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
+
 def main():
-    clean = os.path.join(FIX, "gis_v0.4_clean.html")
-    mixed = os.path.join(FIX, "CMI-GIS-003-v04-map-fix.html")
-    moved = os.path.join(FIX, "drift_default_view.html")
-    pending = os.path.join(FIX, "compliance_pending.html")
-    cut = os.path.join(FIX, "cut_mid_book.html")
+    clean = os.path.join(FIX, "fixture_gis_v0.4_clean.html")
+    mixed = os.path.join(FIX, "fixture_CMI-GIS-003-v04-map-fix.html")
+    moved = os.path.join(FIX, "fixture_drift_default_view.html")
+    pending = os.path.join(FIX, "fixture_compliance_pending.html")
+    cut = os.path.join(FIX, "fixture_cut_mid_book.html")
 
     # --- ID-VERSION-ANCHORS
     check("pass_version_anchor_clean", run("gate_rules.py", "--target", clean, "--stage", "release",
@@ -124,6 +125,12 @@ def main():
         with open(stale_r, "w", encoding="utf-8") as handle:
             handle.write("**防偽編號：** `deadbeefdeadbeef`\n\nrc=0\n")
         check("stale stamp is a violation", run("gate_report.py", stale_r, "--target", clean)[0], 2)
+
+    # --- 靶标身份：夹具不得冒用真实交付物文件名（同名不同物 = 靶标标识伪造）
+    import glob
+    unnamed = [os.path.basename(p) for p in glob.glob(os.path.join(FIX, "*"))
+               if not os.path.basename(p).startswith("fixture_")]
+    check("fixtures are named as fixtures, never as deliverables", unnamed, [])
 
     # --- 覆盖率契约
     import yaml

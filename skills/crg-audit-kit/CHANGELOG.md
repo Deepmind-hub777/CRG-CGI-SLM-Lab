@@ -4,6 +4,19 @@
 
 ---
 
+## 1.1.1 · 2026-12-16
+
+气隙红队指出"实测输出 title=v0.3，而原文 title 无版本号"。核查结论：正则没有误读，是**夹具冒用了真实交付物的文件名**，红队拿真文件比对同一名字，自然对不上。同名不同物，属靶标标识伪造。
+
+### 修正
+- 全部夹具改名加 `fixture_` 前缀，文件头加合成声明注释；`tests` 增断言"夹具名不得冒充交付物"
+- `gate_rules.py` 每条裁决新增 `detail.evidence`：四个身份位逐一记录 `line` 与 `excerpt`，裁决能自证从哪一行抽的
+- 新增 `receipts/`：`run_all.json`、`run_rules.json`、`gate_rules_{dev,release}.json`、`MANIFEST.json`（各文件 sha256）+ `SELF-REPORT.md`（过 `gate_report.py`）
+- 合规字段字符集放宽为 `[A-Za-z0-9.-]{1,30}`（`CC-BY-4.0` 以前匹配不上）
+- `gate_report.py` 机器证据判据接受引用 `*.json` 回执
+
+---
+
 ## 1.1.0 · 2026-12-16
 
 把判据从散文搬进 `rules.yaml`，三处派生：生成侧清单、闸门执行、CI 覆盖率。
