@@ -4,6 +4,25 @@
 
 ---
 
+## 1.1.0 · 2026-12-16
+
+把判据从散文搬进 `rules.yaml`，三处派生：生成侧清单、闸门执行、CI 覆盖率。
+
+### 新增
+- `rules.yaml`：四条规则，字段含 `stage`、`on_fail{dev,release}`、`anchors`、`cases`。
+- `scripts/gate_rules.py`：通用规则引擎。`--stage dev|release` 决定待定项是告警还是阻断。
+- `scripts/gate_report.py`：报告 lint。无防偽編號 / 无退出码 = 未审；出现"能发、可以发布、通过验收"= 越权放行；sha 对不上 = `STALE_RECEIPT`。
+- `fixtures/rules/`：四类漂移夹具 + 一个截断切片（只用于完整性闸门）。
+- `tests/run_rules.py`：24 项，含覆盖率契约（规则无用例即失败）。
+
+### 红队复核后收紧的三处
+1. **锚点取值**：只读 filename/title/brand/footer 四个身份位，不做全文件扫。正文里的 `ODbL 1.0`、vintage、URL 数字不误伤（有专门用例）。
+2. **分阶段**：`on_fail` 拆 `dev` / `release`。`COMPLIANCE-PENDING` 在 dev 只 warn，release 才 block。
+3. **防旧回执洗白**：`RECEIPT-FRESHNESS` 与 `gate_report.py` 都把回执里的 sha 与目标实时 sha 比对，不符即 `STALE_RECEIPT`。
+
+### 夹具口径
+完整结构夹具用于默认态与合规断言；截断切片单独用于 `gate_integrity.py`，不混用——否则前置完整性闸门先挂，测不到后面的断言。
+
 ## 1.0.1 · 2026-12-16
 
 ### 修掉的三处 P0

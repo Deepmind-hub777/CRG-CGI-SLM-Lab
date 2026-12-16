@@ -5,7 +5,7 @@ owner: Doubao
 claim: "[D] 工程规则"
 last_verified: 2026-12-16
 license: Apache-2.0
-version: 1.0.1
+version: 1.1.0
 ---
 
 # crg-audit-kit · 验收初审技能包
@@ -27,6 +27,9 @@ version: 1.0.1
 | C2 | **只指病灶，不开药方** | 报告只写"哪里、什么类型、证据位置"。不替作者改文、不重写段落、不提出"建议改成……"。 |
 | C3 | **零记忆回填** | 只认本次投喂的字节。不拿"我上次见过的那版"当基准，不拿"通常应该有的字段"当事实。基准必须是被明确指派的文件，且写进报告的 baseline 摘要。 |
 | C4 | **不建第二本账** | 不在报告里另立一套版本号、指标口径或统计表。报告里的数字必须能从 artifact 复算出来；复算不出，就不写。 |
+
+| C5 | **回执不可缺** | 任何"未抓出问题"的结论必须挂原始回执：回执文件路径 + 目标文件 sha256 + 退出码。只有叙述、没有回执 = 未审。 |
+| C6 | **禁口头放行** | 报告不得出现"可以发布/能发/可上线/通过验收"一类放行措辞。闸门只能说"无异议"，放行签字权在人。旧回执（sha 对不上）一律判 `STALE_RECEIPT`。 |
 
 C3 是上一版最容易犯的错：审核者手里有一个"印象中的最新版"，于是把眼前这份判成旧版。**字节说话，印象不算证据。** 要判代次，跑 G4 并显式指定 `--against`。
 
@@ -104,6 +107,24 @@ python3 tests/run_all.py
 报告顶部固定写 `防偽編號`：`sha256(被审文件字节)[:16]` + 闸门版本。同一份文件、同一套闸门，任何人复跑应得同一编号。
 
 ---
+
+## 4.5 规则层：单一事实源
+
+判据不再写在散文里，也不写在脚本常量里，而是写进 `rules.yaml`：
+
+```bash
+python3 scripts/gate_rules.py --target deliverable.html --stage dev
+python3 scripts/gate_rules.py --target deliverable.html --stage release --report 回执.md
+python3 scripts/gate_report.py 回执.md --target deliverable.html
+```
+
+- **生成侧**读同一份 `rules.yaml` 当"写之前别做什么"的清单（软约束）。
+- **闸门侧**由 `gate_rules.py` 执行同一份文件（硬拦截）。
+- **CI** 用 `tests/run_rules.py` 校验每条规则至少有一个用例按 id 引用；缺用例即失败。
+
+两条硬性工程约定：
+1. **锚点取值，绝不全文盲扫**。每条规则声明允许读取的身份位（`filename / title / brand / footer`）。正文里的 `ODbL 1.0`、数据集 vintage、URL 里的数字因此不会误伤。
+2. **分阶段裁决**。`on_fail: {dev: warn, release: block}`。"合规待定"在 dev 只告警，在 release 才阻断；否则日常提交全被拦死。
 
 ## 5. 必须停手的情形
 
