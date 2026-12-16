@@ -1,0 +1,77 @@
+name: "crg-audit-kit"
+description: "CRG/CGI acceptance gates: credentials, truncation, arithmetic, provenance. Deterministic, model-agnostic."
+author: "Doubao"
+
+branding:
+  icon: "shield"
+  color: "gray-dark"
+
+inputs:
+  files:
+    description: "Space-separated files to run G1 (credentials) and G2 (integrity) on"
+    required: true
+  baseline:
+    description: "Optional baseline file for G4 (provenance). Empty means G4 is skipped and reported as such"
+    required: false
+    default: ""
+  lock:
+    description: "Optional sha256 manifest for G5, forwarded to gate_integrity.py --sha256-lock"
+    required: false
+    default: ""
+  arithmetic:
+    description: "Optional repeated gate_arithmetic.py invocation, one per line, e.g. 'ratio --num 73550 --den 1728242 --reported 4.26 --as-percent'"
+    required: false
+    default: ""
+  strict:
+    description: "Treat integrity warnings as failures"
+    required: false
+    default: "false"
+
+outputs:
+  verdict:
+    description: "clean | blocked | error"
+  report:
+    description: "Relative path to the JSON receipt"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run four gates
+      id: gates
+      shell: bash
+      env:
+        CRG_FILES: ${{ inputs.files }}
+        CRG_BASELINE: ${{ inputs.baseline }}
+        CRG_LOCK: ${{ inputs.lock }}
+        CRG_ARITH: ${{ inputs.arithmetic }}
+        CRG_STRICT: ${{ inputs.strict }}
+      run: |
+        set -uo pipefail
+        RECEIPT="$RUNNER_TEMP/crg-audit-receipt.json"
+        ARGS=(--json-out "$RECEIPT")
+        for f in $CRG_FILES; do ARGS+=(--files "$f"); done
+        if [ -n "${CRG_BASELINE}" ]; then ARGS+=(--baseline "$CRG_BASELINE"); fi
+        if [ -n "${CRG_LOCK}" ]; then ARGS+=(--lock "$CRG_LOCK"); fi
+        if [ "${CRG_STRICT}" = "true" ]; then ARGS+=(--strict); fi
+        while IFS= read -r line; do
+          [ -n "$line" ] && ARGS+=(--arith "$line")
+        done <<< "${CRG_ARITH}"
+
+        python3 "$GITHUB_ACTION_PATH/scripts/run_all_gates.py" "${ARGS[@]}"
+        RC=$?
+
+        if [ -f "$RECEIPT" ]; then
+          VERDICT=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['verdict'])" "$RECEIPT")
+        else
+          VERDICT="error"
+        fi
+        echo "verdict=$VERDICT" >> "$GITHUB_OUTPUT"
+        echo "report=${RECEIPT}" >> "$GITHUB_OUTPUT"
+
+        if [ "$RC" -eq 2 ]; then
+          echo "::error::crg-audit-kit blocked this change; receipt at $RECEIPT"
+          exit 1
+        elif [ "$RC" -eq 1 ]; then
+          echo "::error::crg-audit-kit could not run a gate (usage or dependency error); receipt at $RECEIPT"
+          exit 1
+        fi
