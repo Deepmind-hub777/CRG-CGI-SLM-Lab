@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- SYNTHETIC FIXTURE — not a real deliverable; structure-equivalent, content synthetic.
+     Static HTML leaves #brand / #title empty; JS fills them at runtime via tr().
+     The static gate must NOT silently skip empty slots: release blocks until a
+     fresh --rendered-report proves the rendered values. -->
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>泰国宣教地理信息系统 · v0.4</title></head>
+<body>
+<header>
+  <span id="brand"></span>
+  <h1 id="title"></h1>
+</header>
+<footer id="foot">版本 v0.4</footer>
+<script>
+$("brand").textContent = tr("atlasVersion");
+$("title").textContent = tr("title") + " · v0.4 测试版";
+</script>
+</body></html>

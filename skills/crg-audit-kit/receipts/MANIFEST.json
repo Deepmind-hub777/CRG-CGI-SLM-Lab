@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-12-16T13:24:58+00:00",
+  "python": "3.12.11",
+  "note": "MANIFEST does not list itself (self-hash unverifiable by construction)",
+  "files": {
+    "gate_rules_dev.json": "6808cab3d7b1f9bd68cd3a9979ae904660be8577c8220701bf258cc488a9c41f",
+    "gate_rules_release.json": "40459037f1113927170a8a1ac8a3394124f43d77476b60b972574ceca8caea77",
+    "real-v0.4-render.json": "c92a21c606f0b23c631114b0c09660d9983cd6a2b27bf6b1f89de5c8aa9c2b0a",
+    "run_all.json": "639631fd1b44c5f45063953dea2820797414c5e2f40946a46c8e386cb7a30c7d",
+    "run_rules.json": "af46ea095962ebfc606c278baad6c20c9f13847adb239fb5b8c47f53f5d5ac6a"
+  }
+}

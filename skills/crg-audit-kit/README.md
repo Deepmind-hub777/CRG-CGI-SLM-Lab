@@ -2,10 +2,10 @@
 
 **底座无关的验收初审技能包。** 四道硬闸门 + 一套句级预打标，把"我觉得可以了"换成机器先出结论、人再拍板。
 
-- 版本：`1.0.1`（见 `VERSION`）
+- 版本：`1.1.0`（见 `VERSION`）
 - 依赖：Python 3.8+；`node` 可选（没有则 JS 判据降级，报告需声明）
 - 许可证：Apache-2.0
-- 自测：`python3 tests/run_all.py` → 48/48
+- 自测：`tests/run_all.py` 48 项 + `tests/run_rules.py` 24 项
 
 ---
 
@@ -21,6 +21,28 @@ python3 scripts/gate_provenance.py deliverable.html --against baseline.html   # 
 退出码：`0` 通过 · `2` 阻断 · `1` 用法/环境错（**不得当作通过**）。
 
 然后按 `references/output_schema.md` 交回执：**防偽編號**（`sha256[:16]`）+ 三栏签收（阻断 / 风险 / 待人拍板）。
+
+---
+
+## 规则层：一份 rules.yaml，三处派生
+
+判据只写一遍，写在 `rules.yaml` 里：
+
+```bash
+python3 scripts/gate_rules.py --target deliverable.html --stage release --report 初审回执.md
+python3 scripts/gate_report.py 初审回执.md --target deliverable.html
+```
+
+| 派生点 | 读它做什么 |
+|---|---|
+| 生成侧（SKILL.md 清单） | 写之前先避开，属于软约束 |
+| 闸门侧（`gate_rules.py`） | 按同一份文件硬拦截，确定性 |
+| CI（`tests/run_rules.py`） | 每条规则必须有用例，缺用例即失败 |
+
+内置四条规则：身份位版本串一致性、默认首屏指纹、合规字段 pending、回执新鲜度（sha 对不上判 `STALE_RECEIPT`）。
+两条约定：**只在锚点取值，不全文件扫**；**`on_fail` 分 dev / release**——待定项在 dev 只告警，在 release 才阻断。
+
+`gate_report.py` 是配套的报告 lint：没有防偽編號、没有退出码、或出现"能发 / 可以发布"这类放行措辞，一律判违规。
 
 ---
 
@@ -72,6 +94,21 @@ python3 scripts/gate_provenance.py deliverable.html --against baseline.html   # 
 ```
 
 `action.yml` 会跑完四道闸门，输出 `verdict`（`clean` / `blocked`）与 `report`（JSON 回执）。
+
+---
+
+## v1.0.1 → v1.1.0 加了什么
+
+把判据从散文搬进 `rules.yaml`，并补上两类此前只能靠人盯的漂移：
+
+| 规则 | 拦什么 | 分阶段 |
+|---|---|---|
+| `ID-VERSION-ANCHORS` | 文件名 / 标题 / 品牌位 / 页脚出现两套代次（003、v0.3、0.4） | dev 告警，release 阻断 |
+| `STATE-DEFAULT-VIEW` | 默认首屏被悄悄换掉（无 hash 打开时不该变的那一屏） | 两个阶段都阻断 |
+| `COMPLIANCE-PENDING` | `terms/reuse` 仍为 pending 就对外发 | dev 告警，release 阻断 |
+| `RECEIPT-FRESHNESS` | 贴旧回执充当新结论；sha 对不上判 `STALE_RECEIPT` | dev 告警，release 阻断 |
+
+配套：`gate_report.py` 拦"口头转述"（无指纹、无退出码）与"越权放行"（"能发"一类措辞）；`tests/run_rules.py` 24 项，含覆盖率契约——规则没有用例即失败。
 
 ---
 

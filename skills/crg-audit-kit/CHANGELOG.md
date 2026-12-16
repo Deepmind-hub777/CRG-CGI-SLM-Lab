@@ -4,6 +4,62 @@
 
 ---
 
+## 1.2.0 · 2026-12-16
+
+气隙红队在断网沙箱对 PR #5 实跑，抓出三处"脚本说 PASS、真实字节没读到"。全部先用真实 v0.4（sha256 `ebf59e8b…efb9d`）复现，再修。
+
+### 修复（P0）
+- **合规闸门漏扫双引号 JSON 键**：旧正则只认 `terms:`，不认 `"terms":`，真实 v0.4 的 52 条 `"terms": "pending"` 全部漏扫放行。新正则兼容可选引号键（`"terms"` / `terms` / `'terms'`），且要求键后紧跟冒号，URL query 的 `?terms=` 不误匹配。真实文件复跑：`rc=2，52 field(s) still ['pending'] at release`。
+- **身份槽位空转**：`#brand`/`#title`/`#foot` 静态为空、由 JS `tr(...)` 运行时填充时，旧逻辑静默跳过空槽位。现在静态空 → 查 JS 赋值源（字面量 / 动态调用 / 缺失）；动态不可证或缺失在 release 判 `IDENTITY_SLOT_UNVERIFIED`，须补 `--rendered-report`；`absent` 与 `dynamic-unresolved` 文案分开。
+- **默认首屏空转**：旧逻辑只搜 `DEFAULT_VIEW` 字面量，搜不到仅 warn。现在：① 解析无 hash 分支 `if(!location.hash…){tab=N;reading=true}` 与 `rules.yaml` 基线比对，矛盾即 `DEFAULT_VIEW_MOVED_STATIC`（dev/release 均阻断）；② 静态不可证时 release 判 `DEFAULT_VIEW_UNVERIFIED`，不再 warn 放行；③ 渲染回执支持 `tab/reading/activeNav` 与基线比对（`DEFAULT_VIEW_MOVED_RENDERED`），带 hash 打开的回执判 `RENDERED_REPORT_NOT_DEFAULT`。
+
+### 新增
+- `scripts/render_probe.py`：Chromium 无 hash 打开目标，采集 `slots / activeNav / panels / timing` 并截手机+桌面图，产出 `--rendered-report` JSON；探针只采事实，不裁决。
+- 4 个回归夹具（双引号键、动态身份槽、无 DEFAULT_VIEW 分支漂移、数据驱动不可证）+ 17 项用例；`run_rules.py` 25 → 42 项，`run_all.py` 维持 48/48。
+- `receipts/real-v0.4-render.json`：真实 v0.4 无 hash 渲染回执（不入仓截图二进制）。
+
+### 真机验证（人工看图，非空白判读）
+- 手机 390×844 与桌面 1440×900 首屏均为「信仰故事 · 01 一场没办成的婚礼」，导航「信仰故事」高亮（`class=on`），与 STATE 裁决一致；手机六按钮两行三列无溢出，桌面三栏舒展；首屏 load 约 0.5–0.7s。
+- 运行时 `document.title` 被改写为「暹罗之金 · 一场没办成的婚礼」；`footer#foot` 渲染后仍为空。
+
+### 已知边界（不吹）
+- `baseline.national_church.tab=0` 是按红队陈述的暂记，须用 GIS v0.2 渲染回执复核；`active_nav_contains` 仅适用默认中文 UI，English 模式另立基线。
+- GIS v0.3 原件缺失（第三附件实为 CDIS v0.1），三代对照未完成；45 张内嵌图的长滚动性能未逐张压测，仅测首屏。
+
+---
+
+## 1.1.1 · 2026-12-16
+
+气隙红队指出"实测输出 title=v0.3，而原文 title 无版本号"。核查结论：正则没有误读，是**夹具冒用了真实交付物的文件名**，红队拿真文件比对同一名字，自然对不上。同名不同物，属靶标标识伪造。
+
+### 修正
+- 全部夹具改名加 `fixture_` 前缀，文件头加合成声明注释；`tests` 增断言"夹具名不得冒充交付物"
+- `gate_rules.py` 每条裁决新增 `detail.evidence`：四个身份位逐一记录 `line` 与 `excerpt`，裁决能自证从哪一行抽的
+- 新增 `receipts/`：`run_all.json`、`run_rules.json`、`gate_rules_{dev,release}.json`、`MANIFEST.json`（各文件 sha256）+ `SELF-REPORT.md`（过 `gate_report.py`）
+- 合规字段字符集放宽为 `[A-Za-z0-9.-]{1,30}`（`CC-BY-4.0` 以前匹配不上）
+- `gate_report.py` 机器证据判据接受引用 `*.json` 回执
+
+---
+
+## 1.1.0 · 2026-12-16
+
+把判据从散文搬进 `rules.yaml`，三处派生：生成侧清单、闸门执行、CI 覆盖率。
+
+### 新增
+- `rules.yaml`：四条规则，字段含 `stage`、`on_fail{dev,release}`、`anchors`、`cases`。
+- `scripts/gate_rules.py`：通用规则引擎。`--stage dev|release` 决定待定项是告警还是阻断。
+- `scripts/gate_report.py`：报告 lint。无防偽編號 / 无退出码 = 未审；出现"能发、可以发布、通过验收"= 越权放行；sha 对不上 = `STALE_RECEIPT`。
+- `fixtures/rules/`：四类漂移夹具 + 一个截断切片（只用于完整性闸门）。
+- `tests/run_rules.py`：24 项，含覆盖率契约（规则无用例即失败）。
+
+### 红队复核后收紧的三处
+1. **锚点取值**：只读 filename/title/brand/footer 四个身份位，不做全文件扫。正文里的 `ODbL 1.0`、vintage、URL 数字不误伤（有专门用例）。
+2. **分阶段**：`on_fail` 拆 `dev` / `release`。`COMPLIANCE-PENDING` 在 dev 只 warn，release 才 block。
+3. **防旧回执洗白**：`RECEIPT-FRESHNESS` 与 `gate_report.py` 都把回执里的 sha 与目标实时 sha 比对，不符即 `STALE_RECEIPT`。
+
+### 夹具口径
+完整结构夹具用于默认态与合规断言；截断切片单独用于 `gate_integrity.py`，不混用——否则前置完整性闸门先挂，测不到后面的断言。
+
 ## 1.0.1 · 2026-12-16
 
 ### 修掉的三处 P0
