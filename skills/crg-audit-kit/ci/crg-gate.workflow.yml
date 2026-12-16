@@ -1,0 +1,95 @@
+name: crg-gate
+
+# 每次 PR 只审"被改动的文件"，不审全仓库。
+# 判据来自 skills/crg-audit-kit（可通过 KIT_DIR 改路径）。
+# 回执以 JSON 形式贴到 PR 评论；阻断则 job 标红。
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  KIT_DIR: skills/crg-audit-kit
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Kit self-test
+        run: python3 "$KIT_DIR/tests/run_all.py"
+
+      - name: Collect changed auditable files
+        id: targets
+        run: |
+          set -uo pipefail
+          git fetch --quiet origin "${{ github.base_ref }}"
+          FILES=$(git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" \
+            | grep -Ei '\.(html|htm|csv|json|md|py|js|docx|xlsx|pptx)$' || true)
+          echo "changed auditable files:"; echo "$FILES"
+          {
+            echo "files<<EOF"
+            echo "$FILES"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Run gates
+        id: gates
+        if: steps.targets.outputs.files != ''
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          ARGS=()
+          while IFS= read -r f; do
+            [ -n "$f" ] && [ -f "$f" ] && ARGS+=(--files "$f")
+          done <<< "${{ steps.targets.outputs.files }}"
+          if [ ${#ARGS[@]} -eq 0 ]; then
+            echo "no existing auditable files in this diff; nothing to gate"
+            exit 0
+          fi
+          python3 "$KIT_DIR/scripts/run_all_gates.py" "${ARGS[@]}" \
+            --json-out "$RUNNER_TEMP/crg-receipt.json"
+          echo "runner_rc=$?"
+
+      - name: Build comment
+        if: always()
+        run: |
+          {
+            echo "## crg-audit-kit · 初审回执"
+            echo
+            echo "> clean = 闸门没抓出问题，不等于可以发布。能不能合，仍在人手上。"
+            echo
+            if [ -f "$RUNNER_TEMP/crg-receipt.json" ]; then
+              echo '```json'
+              cat "$RUNNER_TEMP/crg-receipt.json"
+              echo '```'
+            else
+              echo "_没有回执：本次没有可审文件，或有闸门没跑起来（后者按阻断处理）_"
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+
+      - name: Comment on PR
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Enforce verdict
+        if: steps.gates.outcome == 'failure'
+        run: |
+          echo "::error::crg gates did not pass; see the receipt comment"
+          exit 1

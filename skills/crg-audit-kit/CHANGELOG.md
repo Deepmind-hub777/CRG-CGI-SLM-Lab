@@ -1,0 +1,56 @@
+# CHANGELOG
+
+判据一经改动，必须同时改 `tests/run_all.py`。只改脚本不改用例的版本，不发布。
+
+---
+
+## 1.0.1 · 2026-12-16
+
+### 修掉的三处 P0
+
+**P0-1 代次失明** — 上一版对任何文件都只问"有错吗"，不问"这是第几代"。实测：一份 2,789,730 B 的旧代次 HTML 在 G1、G2 上全 PASS。
+- 新增 `scripts/gate_provenance.py`：指纹（bytes / sha256 / `<title>` / 头部版本串 / 顶层声明集 / 内嵌图数 / 内嵌音频数），`--against` 判 `SAME / AHEAD / SUPERSEDED / DIVERGED / INCOMPARABLE`，`--expect-version` 钉版本串。
+- 口径：只比**顶层**声明，不比局部变量（局部名淹没信号）；体积只作 `SUPERSEDED` 的辅助条件，**不作唯一判据**。
+
+**P0-2 截断假通过** — 上一版只查标签平衡。<html> 标签齐、JS 断在引号中间的文件返回 0；`.js` / `.md` / `.csv` 的截断完全不查。
+- HTML：逐 `<script>` 块交 `node --check`；**编译错误落在文件最后一行即判截断**（这一条是补的，因为 `const a = 'abc` 报的是 `Invalid or unexpected token`，不含"end of input"字样）。
+- 非末行语法错只记 `warning`，避免把"写错"误判为"截断"。
+- `.js`/`.md`（围栏奇偶）/`.csv`（列数）/`.json`/`.py` 全覆盖。
+- 新增 `data:` 内嵌图校验（webp 声明长度 vs 实际长度、png IEND、jpeg EOI）。
+
+**P0-3 凭证可绕过** — 令牌被内联标签切碎（`<p>ghp_<b>123…</b></p>`）返回 0；base64 包裹的令牌返回 0。
+- 四通道归一化：`raw` / `tagmerged`（去标签且**不插空格**，使碎片重新拼合）/ `unescaped`（实体解码）/ `b64`（≥40 字符段解码后再扫）。
+- 新增 `gho_`、`xox[baprs]-` 规则；命中只报 rule+location+channel，**不回显片段与长度**。
+
+### 修掉的四处 P1
+
+| 项 | 上一版 | 本版 |
+|---|---|---|
+| `csv-sum` 静默跳过空值 | 3 行只加 2 行仍 PASS | 报 `rows_total/counted/skipped`，有跳过即 MISMATCH（`--allow-empty` 豁免） |
+| SHA-256 锁一位前缀即视为锁定 | `expected:"e"` 返回 0 | `MIN_LOCK_PREFIX = 8`，不足即 rc=1 拒用 |
+| 无加权汇总复算 | 只能算单比率 | 新增 `agg`：`Σnum/Σden` |
+| `json-sum` 缺 `--index` 对 list 抛 TypeError | 崩溃 | 语义与报错修好 |
+
+### 其它
+
+- 新增 `scripts/run_all_gates.py`：一次跑完四道闸门并出单一 JSON 回执（CI 与人共用同一组合顺序，避免"第二本账"）。
+- 新增 `action.yml`（composite action）与 `.github/workflows/crg-gate.yml`（PR 自动跑 + 回执贴评论）。
+- `tests/run_all.py`：48 项，含上表每一条洞的反例，标记为 `regression:`。
+- `references/gates.md` 新增；`SKILL.md` 宪制扩到四道闸门并写明"跳过必须写明，沉默跳过=假通过"。
+
+### 已知盲区（本版未解决，别当已解决）
+
+1. G1 只认已知模式，自制格式密钥抓不到。
+2. G2 的"末行报错即截断"是启发式，误伤方向是"多报阻断"。
+3. G2 不判内容真伪（章节被删仍 PASS）。
+4. G4 只比顶层声明，同声明内的重写看不出。
+5. 无 `node` 时 JS 判据退化，必须在回执里声明。
+
+---
+
+## 1.0.0 · 交付原样（未发布）
+
+上游交付的压缩包。自带一份含 `ALL_TESTS_PASSED` 的自测日志，但同一段日志里出现 `NameError: name 'sys' is not defined`——说明该自测未真实执行。
+外部复跑结果：G1 对纯文本、Office、大文件可用；G2 对尾部 `...` 截断可用；G3 `ratio` 可用。其余见上文 P0/P1。
+
+**本版不复刻 1.0.0 的任何声明**，只记录其行为，供追溯。

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>示例 · 干净交付</title></head>
+<body>
+<h1>示例 · 干净交付</h1>
+<p>出席率 <strong>4.26%</strong>（73,550 / 1,728,242）。</p>
+<script>
+const rows = [[73550, 1728242]];
+const rate = rows.reduce((a, r) => a + r[0], 0) / rows.reduce((a, r) => a + r[1], 0);
+document.body.insertAdjacentHTML("beforeend", "<p>" + (rate * 100).toFixed(2) + "%</p>");
+</script>
+</body></html>
