@@ -1,0 +1,38 @@
+{
+  "artifact": "examples/artifact/src/app.py",
+  "artifact_sha256": "b69c09c75c0c10e8446a818819cbfeb6bfc392a7af9f2324f3db334430abdcbe",
+  "stage_hint": "dev",
+  "claims": [
+    {
+      "id": "A1",
+      "level": "confirmed",
+      "text": "重试判断在尝试次数未达上限时返回 True，达上限时返回 False",
+      "evidence": [
+        "file:examples/artifact/src/app.py:14"
+      ],
+      "quote": "return attempts < attempts_max"
+    },
+    {
+      "id": "A2",
+      "level": "confirmed",
+      "text": "可重试状态码集合是 503 与 504",
+      "evidence": [
+        "file:examples/artifact/src/app.py:7"
+      ],
+      "quote": "RETRY_STATUS = frozenset({503, 504})"
+    },
+    {
+      "id": "A3",
+      "level": "inferred",
+      "text": "退避是常量，上游长时间不可用时可能形成重试同步",
+      "basis": "A1 与 A2：代码里没有抖动，间隔取自 BACKOFF_S 单值",
+      "if_wrong": "会高估线上风险，可能多花时间做不必要的抖动改造"
+    },
+    {
+      "id": "A4",
+      "level": "unknown",
+      "text": "生产环境重试次数的实际分布",
+      "missing": "需要线上调用日志或重试计数指标，本地代码无法回答"
+    }
+  ]
+}

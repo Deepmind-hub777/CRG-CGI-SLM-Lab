@@ -1,0 +1,12 @@
+{
+  "artifact": "examples/artifact/src/app.py",
+  "note": "四条主张均已核对，本清单可以发布。",
+  "claims": [
+    {
+      "id": "V1",
+      "level": "unknown",
+      "text": "生产环境重试分布",
+      "missing": "需要线上指标"
+    }
+  ]
+}

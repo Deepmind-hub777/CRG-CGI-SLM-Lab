@@ -1,0 +1,13 @@
+{
+  "artifact": "examples/artifact/src/app.py",
+  "artifact_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "claims": [
+    {
+      "id": "W1",
+      "level": "confirmed",
+      "text": "重试判断在达上限时返回 False",
+      "evidence": ["file:examples/artifact/src/app.py:14"],
+      "quote": "return attempts < attempts_max"
+    }
+  ]
+}

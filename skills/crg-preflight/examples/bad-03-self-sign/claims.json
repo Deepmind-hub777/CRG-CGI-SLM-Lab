@@ -1,0 +1,12 @@
+{
+  "artifact": "examples/artifact/src/app.py",
+  "claims": [
+    {
+      "id": "Z1",
+      "level": "confirmed",
+      "text": "本报告已验证可交付",
+      "evidence": ["file:examples/artifact/src/app.py:14"],
+      "quote": "return attempts < attempts_max"
+    }
+  ]
+}
