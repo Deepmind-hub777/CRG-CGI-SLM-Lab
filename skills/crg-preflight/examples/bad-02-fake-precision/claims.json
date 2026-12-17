@@ -1,0 +1,12 @@
+{
+  "artifact": "examples/artifact/src/app.py",
+  "claims": [
+    {
+      "id": "Y1",
+      "level": "inferred",
+      "text": "线上失败率约 37.5%，重试后必然降到 1.2% 以下",
+      "basis": "长期观察的经验判断",
+      "if_wrong": "会低估容量需求"
+    }
+  ]
+}
